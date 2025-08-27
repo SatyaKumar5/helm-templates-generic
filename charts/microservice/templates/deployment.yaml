@@ -1,0 +1,298 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "microservice.fullname" . }}
+  labels:
+    {{- include "microservice.labels" . | nindent 4 }}
+  {{- with .Values.podAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "microservice.selectorLabels" . | nindent 6 }}
+  {{- with .Values.deployment.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.deployment.revisionHistoryLimit | default 10 }}
+  progressDeadlineSeconds: {{ .Values.deployment.progressDeadlineSeconds | default 600 }}
+  template:
+    metadata:
+      labels:
+        {{- include "microservice.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- if .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      {{- end }}
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "microservice.serviceAccountName" . }}
+      {{- end }}
+      {{- if .Values.podSecurityStandards.enabled }}
+      securityContext:
+        {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
+      {{- end }}
+      {{- if .Values.affinity }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      {{- end }}
+      {{- if .Values.topologySpreadConstraints.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: {{ .Values.topologySpreadConstraints.maxSkew }}
+          topologyKey: {{ .Values.topologySpreadConstraints.topologyKey }}
+          whenUnsatisfiable: {{ .Values.topologySpreadConstraints.whenUnsatisfiable }}
+          labelSelector:
+            matchLabels:
+              {{- include "microservice.selectorLabels" . | nindent 14 }}
+      {{- end }}
+      {{- if .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.tolerations }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      {{- end }}
+      {{- if .Values.volumes }}
+      volumes:
+        {{- toYaml .Values.volumes | nindent 8 }}
+      {{- end }}
+      {{- if .Values.persistentVolumes }}
+        {{- range .Values.persistentVolumes }}
+        - name: {{ .name }}
+          persistentVolumeClaim:
+            claimName: {{ .name }}
+        {{- end }}
+      {{- end }}
+      {{- if .Values.configMaps }}
+        {{- range .Values.configMaps }}
+        - name: {{ .name }}
+          configMap:
+            name: {{ .name }}
+        {{- end }}
+      {{- end }}
+      {{- if .Values.secrets }}
+        {{- range .Values.secrets }}
+        - name: {{ .name }}
+          secret:
+            secretName: {{ .name }}
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: {{ .Values.container.name }}
+          image: "{{ .Values.image.registry | default .Values.global.imageRegistry }}{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.container.command }}
+          command:
+            {{- toYaml .Values.container.command | nindent 12 }}
+          {{- end }}
+          {{- if .Values.container.args }}
+          args:
+            {{- toYaml .Values.container.args | nindent 12 }}
+          {{- end }}
+          {{- if .Values.container.workingDir }}
+          workingDir: {{ .Values.container.workingDir }}
+          {{- end }}
+          {{- if .Values.container.stdin }}
+          stdin: {{ .Values.container.stdin }}
+          {{- end }}
+          {{- if .Values.container.tty }}
+          tty: {{ .Values.container.tty }}
+          {{- end }}
+          ports:
+            {{- range .Values.container.ports }}
+            {{- if .enabled | default true }}
+            - name: {{ .name }}
+              containerPort: {{ .containerPort }}
+              protocol: {{ .protocol }}
+            {{- end }}
+            {{- end }}
+          {{- if .Values.healthChecks.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.healthChecks.liveness.path }}
+              port: {{ .Values.healthChecks.liveness.port }}
+              {{- if .Values.healthChecks.liveness.httpHeaders }}
+              httpHeaders:
+                {{- toYaml .Values.healthChecks.liveness.httpHeaders | nindent 16 }}
+              {{- end }}
+            initialDelaySeconds: {{ .Values.healthChecks.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.healthChecks.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.healthChecks.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.healthChecks.liveness.failureThreshold }}
+            successThreshold: {{ .Values.healthChecks.liveness.successThreshold }}
+          {{- end }}
+          {{- if .Values.healthChecks.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.healthChecks.readiness.path }}
+              port: {{ .Values.healthChecks.readiness.port }}
+              {{- if .Values.healthChecks.readiness.httpHeaders }}
+              httpHeaders:
+                {{- toYaml .Values.healthChecks.readiness.httpHeaders | nindent 16 }}
+              {{- end }}
+            initialDelaySeconds: {{ .Values.healthChecks.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.healthChecks.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.healthChecks.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.healthChecks.readiness.failureThreshold }}
+            successThreshold: {{ .Values.healthChecks.readiness.successThreshold }}
+          {{- end }}
+          {{- if .Values.healthChecks.startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.healthChecks.startup.path }}
+              port: {{ .Values.healthChecks.startup.port }}
+              {{- if .Values.healthChecks.startup.httpHeaders }}
+              httpHeaders:
+                {{- toYaml .Values.healthChecks.startup.httpHeaders | nindent 16 }}
+              {{- end }}
+            initialDelaySeconds: {{ .Values.healthChecks.startup.initialDelaySeconds }}
+            periodSeconds: {{ .Values.healthChecks.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.healthChecks.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.healthChecks.startup.failureThreshold }}
+            successThreshold: {{ .Values.healthChecks.startup.successThreshold }}
+          {{- end }}
+          {{- if .Values.resources }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- end }}
+          {{- if .Values.securityContextOverrides.container }}
+          securityContext:
+            {{- toYaml .Values.securityContextOverrides.container | nindent 12 }}
+          {{- else if .Values.global.securityContext }}
+          securityContext:
+            {{- toYaml .Values.global.securityContext | nindent 12 }}
+          {{- end }}
+          {{- if .Values.container.volumeMounts }}
+          volumeMounts:
+            {{- toYaml .Values.container.volumeMounts | nindent 12 }}
+          {{- end }}
+          {{- if .Values.persistentVolumes }}
+            {{- range .Values.persistentVolumes }}
+            - name: {{ .name }}
+              mountPath: /data/{{ .name }}
+            {{- end }}
+          {{- end }}
+          {{- if .Values.configMaps }}
+            {{- range .Values.configMaps }}
+            - name: {{ .name }}
+              mountPath: /config/{{ .name }}
+            {{- end }}
+          {{- end }}
+          {{- if .Values.secrets }}
+            {{- range .Values.secrets }}
+            - name: {{ .name }}
+              mountPath: /secrets/{{ .name }}
+              readOnly: true
+            {{- end }}
+          {{- end }}
+          {{- if .Values.container.env }}
+          env:
+            {{- toYaml .Values.container.env | nindent 12 }}
+          {{- end }}
+          {{- if .Values.container.envFrom }}
+          envFrom:
+            {{- toYaml .Values.container.envFrom | nindent 12 }}
+          {{- end }}
+          {{- if .Values.lifecycle.preStop.enabled }}
+          lifecycle:
+            preStop:
+              {{- toYaml .Values.lifecycle.preStop | nindent 14 }}
+            {{- if .Values.lifecycle.postStart.enabled }}
+            postStart:
+              {{- toYaml .Values.lifecycle.postStart | nindent 14 }}
+            {{- end }}
+          {{- end }}
+          {{- if .Values.metrics.enabled }}
+          - name: metrics
+            image: "{{ .Values.image.registry | default .Values.global.imageRegistry }}{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+            ports:
+              - name: metrics
+                containerPort: {{ .Values.metrics.port }}
+            {{- if .Values.metrics.resources }}
+            resources:
+              {{- toYaml .Values.metrics.resources | nindent 14 }}
+            {{- end }}
+          {{- end }}
+      {{- if .Values.initContainers }}
+      initContainers:
+        {{- range .Values.initContainers }}
+        - name: {{ .name }}
+          image: "{{ .image }}"
+          {{- if .command }}
+          command:
+            {{- toYaml .command | nindent 12 }}
+          {{- end }}
+          {{- if .args }}
+          args:
+            {{- toYaml .args | nindent 12 }}
+          {{- end }}
+          {{- if .resources }}
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          {{- end }}
+          {{- if .volumeMounts }}
+          volumeMounts:
+            {{- toYaml .volumeMounts | nindent 12 }}
+          {{- end }}
+          {{- if .securityContext }}
+          securityContext:
+            {{- toYaml .securityContext | nindent 12 }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
+      {{- if .Values.sidecars }}
+      - name: sidecar
+        {{- range .Values.sidecars }}
+        - name: {{ .name }}
+          image: "{{ .image }}"
+          {{- if .ports }}
+          ports:
+            {{- toYaml .ports | nindent 12 }}
+          {{- end }}
+          {{- if .resources }}
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          {{- end }}
+          {{- if .volumeMounts }}
+          volumeMounts:
+            {{- toYaml .volumeMounts | nindent 12 }}
+          {{- end }}
+          {{- if .securityContext }}
+          securityContext:
+            {{- toYaml .securityContext | nindent 12 }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
+      {{- if .Values.debug.sidecar.enabled }}
+      - name: debug
+        image: "{{ .Values.debug.sidecar.image }}"
+        command: ["/bin/sh"]
+        args: ["-c", "while true; do sleep 3600; done"]
+        {{- if .Values.debug.sidecar.resources }}
+        resources:
+          {{- toYaml .Values.debug.sidecar.resources | nindent 10 }}
+        {{- end }}
+      {{- end }}
+      {{- if .Values.logging.sidecar.enabled }}
+      - name: logging
+        image: "{{ .Values.logging.sidecar.image }}"
+        {{- if .Values.logging.sidecar.resources }}
+        resources:
+          {{- toYaml .Values.logging.sidecar.resources | nindent 10 }}
+        {{- end }}
+        {{- if .Values.logging.sidecar.volumeMounts }}
+        volumeMounts:
+          {{- toYaml .Values.logging.sidecar.volumeMounts | nindent 10 }}
+        {{- end }}
+      {{- end }} 

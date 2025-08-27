@@ -1,0 +1,48 @@
+# Development environment values
+# Override default values for development
+
+replicaCount: 1
+replicaCountMin: 1
+replicaCountMax: 3
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi
+
+hpa:
+  enabled: false
+
+pdb:
+  enabled: false
+
+networkPolicy:
+  enabled: false
+
+podSecurityStandards:
+  enabled: false
+
+debug:
+  enabled: true
+  logLevel: DEBUG
+
+logging:
+  level: DEBUG
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: false
+
+# Development-specific annotations
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9090"
+
+# Development-specific labels
+podLabels:
+  environment: development
+  tier: development 

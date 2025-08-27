@@ -1,0 +1,38 @@
+apiVersion: v2
+name: microservice
+description: Production-ready microservice Helm chart template with enterprise best practices
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - microservice
+  - kubernetes
+  - helm
+  - production
+  - best-practices
+home: https://github.com/your-org/helm-microservice-templates
+sources:
+  - https://github.com/your-org/helm-microservice-templates
+maintainers:
+  - name: Your Name
+    email: your.email@example.com
+    url: https://github.com/your-username
+annotations:
+  category: Infrastructure
+  licenses: MIT
+  vendor: Your Company
+  support: https://github.com/your-org/helm-microservice-templates/issues
+
+dependencies:
+  - name: common
+    version: 1.x.x
+    repository: https://charts.bitnami.com/bitnami
+    condition: common.enabled
+  - name: postgresql
+    version: 12.x.x
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled
+  - name: redis
+    version: 17.x.x
+    repository: https://charts.bitnami.com/bitnami
+    condition: redis.enabled 

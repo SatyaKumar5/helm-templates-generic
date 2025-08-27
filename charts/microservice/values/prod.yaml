@@ -1,0 +1,95 @@
+# Production environment values
+# Full production hardening enabled
+
+replicaCount: 5
+replicaCountMin: 3
+replicaCountMax: 15
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+hpa:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 15
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+pdb:
+  enabled: true
+  minAvailable: 3
+  maxUnavailable: 1
+
+networkPolicy:
+  enabled: true
+
+podSecurityStandards:
+  enabled: true
+  level: restricted
+  version: v1.24
+
+debug:
+  enabled: false
+
+logging:
+  level: INFO
+  sidecar:
+    enabled: true
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+
+# Production security context
+global:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    capabilities:
+      drop: ["ALL"]
+
+# Production affinity
+affinity:
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchExpressions:
+            - key: app.kubernetes.io/name
+              operator: In
+              values: [{{ .Release.Name }}]
+        topologyKey: kubernetes.io/hostname
+
+# Production topology spread
+topologySpreadConstraints:
+  enabled: true
+  maxSkew: 1
+  topologyKey: topology.kubernetes.io/zone
+  whenUnsatisfiable: DoNotSchedule
+
+# Production deployment strategy
+deployment:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 0
+
+# Production annotations
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9090"
+  sidecar.istio.io/inject: "true"
+
+# Production labels
+podLabels:
+  environment: production
+  tier: production
+  security: high 

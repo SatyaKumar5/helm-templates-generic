@@ -1,0 +1,229 @@
+# Complex microservice example
+# Full production configuration with all features enabled
+
+image:
+  repository: myapp/api
+  tag: "v2.1.0"
+
+replicaCount: 5
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+# Full health check configuration
+healthChecks:
+  liveness:
+    enabled: true
+    path: /health/live
+    port: 8080
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readiness:
+    enabled: true
+    path: /health/ready
+    port: 8080
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+  startup:
+    enabled: true
+    path: /health/startup
+    port: 8080
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+
+# Production service configuration
+service:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      protocol: TCP
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+      enabled: true
+
+# Ingress configuration
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: api.myapp.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: api-tls
+      hosts:
+        - api.myapp.com
+
+# Horizontal Pod Autoscaler
+hpa:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 15
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+# Pod Disruption Budget
+pdb:
+  enabled: true
+  minAvailable: 3
+  maxUnavailable: 1
+
+# Network Policy
+networkPolicy:
+  enabled: true
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8080
+
+# Affinity and anti-affinity
+affinity:
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchExpressions:
+            - key: app.kubernetes.io/name
+              operator: In
+              values: [{{ .Release.Name }}]
+        topologyKey: kubernetes.io/hostname
+
+# Topology spread constraints
+topologySpreadConstraints:
+  enabled: true
+  maxSkew: 1
+  topologyKey: topology.kubernetes.io/zone
+  whenUnsatisfiable: DoNotSchedule
+
+# Init containers
+initContainers:
+  - name: init-db
+    image: busybox:1.35
+    command: ['sh', '-c', 'until nslookup postgresql; do echo waiting for postgresql; sleep 2; done;']
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+
+# Sidecar containers
+sidecars:
+  - name: logging
+    image: fluent/fluent-bit:1.9
+    ports:
+      - containerPort: 2020
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+
+# ConfigMaps
+configMaps:
+  - name: app-config
+    data:
+      config.yaml: |
+        app:
+          name: complex-api
+          version: v2.1.0
+          environment: production
+        database:
+          host: postgresql
+          port: 5432
+          name: myapp
+        redis:
+          host: redis
+          port: 6379
+
+# Secrets
+secrets:
+  - name: app-secrets
+    data:
+      database-url: "postgresql://user:pass@postgresql:5432/myapp"
+      api-key: "your-api-key-here"
+    type: Opaque
+
+# Persistent Volume Claims
+persistentVolumes:
+  - name: app-data
+    size: 10Gi
+    storageClass: "gp2"
+    accessMode: ReadWriteOnce
+
+# Environment variables
+container:
+  env:
+    - name: NODE_ENV
+      value: "production"
+    - name: LOG_LEVEL
+      value: "info"
+    - name: METRICS_ENABLED
+      value: "true"
+    - name: TRACING_ENABLED
+      value: "true"
+  volumeMounts:
+    - name: app-data
+      mountPath: /app/data
+    - name: app-config
+      mountPath: /app/config
+      readOnly: true
+    - name: app-secrets
+      mountPath: /app/secrets
+      readOnly: true
+
+# Volumes
+volumes:
+  - name: app-config
+    configMap:
+      name: app-config
+  - name: app-secrets
+    secret:
+      secretName: app-secrets
+
+# Lifecycle hooks
+lifecycle:
+  preStop:
+    enabled: true
+    exec:
+      command: ["/bin/sh", "-c", "sleep 10"]
+
+# Pod annotations
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9090"
+  sidecar.istio.io/inject: "true"
+
+# Pod labels
+podLabels:
+  app: complex-api
+  version: v2.1.0
+  environment: production
+  tier: api
+  security: high 

@@ -1,0 +1,47 @@
+# Simple microservice example
+# Basic configuration for development or simple deployments
+
+image:
+  repository: nginx
+  tag: "1.25"
+
+replicaCount: 2
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 300m
+    memory: 256Mi
+
+healthChecks:
+  liveness:
+    enabled: true
+    path: /health
+    port: 80
+  readiness:
+    enabled: true
+    path: /ready
+    port: 80
+
+service:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP
+
+# Simple environment variables
+container:
+  env:
+    - name: NODE_ENV
+      value: "development"
+    - name: LOG_LEVEL
+      value: "info"
+
+# Basic pod labels
+podLabels:
+  app: simple-app
+  version: v1.0.0 
